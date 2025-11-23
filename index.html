@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="ro">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Watercolor Drawing Studio</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    /* --- Păstrăm aproape tot stilul original, doar adăugăm background pentru .canvas-container --- */
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #ffffff;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    .header {
+      text-align: center;
+      color: #000000;
+      padding: 12px;
+      background: #f5f5f5;
+      border-radius: 12px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 600;
+    }
+
+    .main-content {
+      display: flex;
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .toolbar {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      width: 280px;
+      overflow-y: auto;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      flex-shrink: 0;
+    }
+
+    .toolbar-section {
+      margin-bottom: 24px;
+    }
+
+    .toolbar-section h3 {
+      margin: 0 0 12px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .color-palette {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .color-btn {
+      width: 100%;
+      aspect-ratio: 1;
+      border: 3px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .color-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .color-btn.active {
+      border-color: #333;
+      box-shadow: 0 0 0 2px white, 0 0 0 4px #333;
+    }
+
+    .brush-types {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .brush-btn {
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    .brush-btn:hover {
+      background: #f5f5f5;
+    }
+
+    .brush-btn.active {
+      background: #667eea;
+      color: white;
+      border-color: #667eea;
+    }
+
+    .brush-icon {
+      width: 24px;
+      height: 24px;
+    }
+
+    .slider-container {
+      margin-top: 8px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #e0e0e0;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+    }
+
+    .slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      border: none;
+    }
+
+    .action-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .action-btn {
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .action-btn.primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .action-btn.primary:hover {
+      background: #5568d3;
+    }
+
+    .action-btn.secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    .action-btn.secondary:hover {
+      background: #e0e0e0;
+    }
+
+    /* --- Canvas container păstrează designul, dar acum are rendraw.jpg ca background --- */
+    .canvas-container {
+      flex: 1;
+      /* background: white; (removed) */
+      
+      background-size: cover; /* folosește 'contain' dacă preferi să nu taie imaginea */
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* Canvas-urile păstrate ca în original, dar ne asigurăm pointer-events corect */
+    #drawingCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+      /* drawingCanvas trebuie să primească evenimente */
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    #sketchCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      /* sketchCanvas afișează line-art, dar nu blochează desenul pe drawingCanvas */
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .sketch-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .sketch-modal.active {
+      display: flex;
+    }
+
+    .sketch-modal-content {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 600px;
+      width: 100%;
+      max-height: 80%;
+      overflow-y: auto;
+    }
+
+    .sketch-modal-content h2 {
+      margin: 0 0 20px 0;
+      font-size: 24px;
+      color: #333;
+    }
+
+    .sketch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 16px;
+    }
+
+    .sketch-item {
+      aspect-ratio: 1;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      overflow: hidden;
+      background: #f9f9f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+    }
+
+    .sketch-item:hover {
+      border-color: #667eea;
+      transform: scale(1.05);
+    }
+
+    .close-modal {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: #f0f0f0;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .close-modal:hover {
+      background: #e0e0e0;
+    }
+
+    @media (max-width: 768px) {
+      .main-content {
+        flex-direction: column;
+      }
+
+      .toolbar {
+        width: 100%;
+        max-height: 40%;
+      }
+
+      .header h1 {
+        font-size: 20px;
+      }
+
+      .color-palette {
+        grid-template-columns: repeat(6, 1fr);
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="container">
+   <div class="header">
+    <h1 id="appTitle">Watercolor Drawing Studio</h1>
+   </div>
+   <div class="main-content">
+    <div class="toolbar">
+     <div class="toolbar-section">
+      <h3>Colors</h3>
+      <div style="margin-bottom: 12px;">
+        <input type="color" id="colorPicker" style="width: 100%; height: 40px; border: 2px solid #e0e0e0; border-radius: 8px; cursor: pointer;">
+        <button class="action-btn primary" id="saveColorBtn" style="margin-top: 8px; width: 100%; padding: 8px; font-size: 13px;">Save to Palette</button>
+      </div>
+      <div class="color-palette" id="colorPalette"></div>
+     </div>
+     <div class="toolbar-section">
+      <h3>Brush Type</h3>
+      <div class="brush-types">
+        <button class="brush-btn active" data-brush="pen">
+          <svg class="brush-icon" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z" /> <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" /></svg> Pen
+        </button>
+        <button class="brush-btn" data-brush="watercolor">
+          <svg class="brush-icon" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /> <path d="M12 2a10 10 0 0 0 0 20" /></svg> Watercolor
+        </button>
+        <button class="brush-btn" data-brush="hard">
+          <svg class="brush-icon" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" /></svg> Hard
+        </button>
+        <button class="brush-btn" data-brush="soft">
+          <svg class="brush-icon" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" opacity="0.5" /> <circle cx="12" cy="12" r="6" /></svg> Soft
+        </button>
+        <button class="brush-btn" data-brush="blend">
+          <svg class="brush-icon" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z" /> <path d="M2 17l10 5 10-5" /> <path d="M2 12l10 5 10-5" /></svg> Blend
+        </button>
+      </div>
+     </div>
+     <div class="toolbar-section">
+      <h3>Brush Size</h3>
+      <div class="slider-container">
+       <div class="slider-label"><span>Size</span> <span id="sizeValue">10</span></div>
+       <input type="range" class="slider" id="brushSize" min="1" max="50" value="10">
+      </div>
+     </div>
+     <div class="toolbar-section">
+      <h3>Opacity</h3>
+      <div class="slider-container">
+       <div class="slider-label"><span>Opacity</span> <span id="opacityValue">80%</span></div>
+       <input type="range" class="slider" id="brushOpacity" min="10" max="100" value="80">
+      </div>
+     </div>
+     <div class="toolbar-section">
+      <h3>Actions</h3>
+      <div class="action-buttons">
+        <button class="action-btn primary" id="selectSketchBtn">Select Sketch</button>
+        <label for="photoUpload" class="action-btn primary" style="display: block; text-align: center; cursor: pointer; margin: 0;"> 📷 Upload Photo </label>
+        <input type="file" id="photoUpload" accept="image/png,image/jpg,image/jpeg" style="display: none;">
+        
+        <button class="action-btn secondary" id="eraserBtn">🧹 Eraser</button>
+
+        <!-- FIX: butonul toggleSketchBtn era lipsă — l-am adăugat -->
+        <button class="action-btn secondary" id="toggleSketchBtn">Hide Line Art</button>
+
+        <button class="action-btn primary" id="saveBtn">Save Drawing</button>
+        <button class="action-btn secondary" id="clearBtn">Clear Canvas</button>
+      </div>
+     </div>
+    </div>
+
+    <div class="canvas-container">
+     <!-- sketchCanvas (line-art / uploaded image) - afișat sub drawingCanvas -->
+     <canvas id="sketchCanvas"></canvas>
+     <!-- drawingCanvas (pe care se desenează efectiv) -->
+     <canvas id="drawingCanvas"></canvas>
+    </div>
+   </div>
+  </div>
+
+  <div class="sketch-modal" id="sketchModal">
+   <div class="sketch-modal-content"><button class="close-modal" id="closeModal">×</button>
+    <h2>Choose a Sketch</h2>
+    <div class="sketch-grid" id="sketchGrid"></div>
+   </div>
+  </div>
+
+  <script>
+    const defaultConfig = {
+      app_title: "Watercolor Drawing Studio",
+      save_button_text: "Save Drawing",
+      clear_button_text: "Clear Canvas",
+      primary_color: "#667eea",
+      secondary_color: "#ffffff",
+      text_color: "#000000",
+      button_color: "#667eea",
+      background_color: "#ffffff"
+    };
+
+    let colors = Array(16).fill(null);
+
+    let canvas, ctx, sketchCanvas, sketchCtx;
+    let isDrawing = false;
+    let currentColor = '#FF6B6B';
+    let currentBrush = 'pen';
+    let currentBrushImage = null;
+    let brushSize = 10;
+    let brushOpacity = 0.8;
+    let showSketch = true;
+    let lastX = 0;
+    let lastY = 0;
+    let selectedColorIndex = null;
+
+    const sketches = [
+      { id: 1, url: 'ren.jpg', name: 'Rendeer', local: 'rendraw.jpg' },
+      { id: 2, url: 'car.png', name: 'Butterfly', local: 'cardraw.png' },
+      { id: 3, url: 'gift.jpg', name: 'Dog', local: 'giftdraw.png' },
+      { id: 4, url: 'tree.jpg', name: 'Horse', local: 'treedraw.jpg' },
+      
+    ];
+
+    function init() {
+      canvas = document.getElementById('drawingCanvas');
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+      sketchCanvas = document.getElementById('sketchCanvas');
+      sketchCtx = sketchCanvas.getContext('2d');
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      initColorPalette();
+      initBrushButtons();
+      initSliders();
+      initActionButtons();
+      initSketchModal();
+      initDrawing();
+    }
+// === Global Recolor Brush Function (corect, nu afectează blend) ===
+function drawColoredBrush(img, x, y, size, color, alpha = 1) {
+  const temp = document.createElement("canvas");
+  temp.width = size;
+  temp.height = size;
+  const tctx = temp.getContext("2d");
+
+  // Desenăm brush-ul original
+  tctx.drawImage(img, 0, 0, size, size);
+
+  // Recolorăm cu source-in
+  tctx.globalCompositeOperation = "source-in";
+  tctx.fillStyle = color;
+  tctx.globalAlpha = alpha;
+  tctx.fillRect(0, 0, size, size);
+
+  // Lipim pe canvas-ul principal
+  ctx.drawImage(temp, x, y);
+}
+
+
+// DESENEAZĂ line-art în sketchCanvas (ca să poată fi ascuns)
+const bg = new Image();
+bg.src = "rendraw.jpg";
+bg.onload = () => {
+  const scale = Math.min(
+    (sketchCanvas.width / (window.devicePixelRatio || 1)) / bg.width,
+    (sketchCanvas.height / (window.devicePixelRatio || 1)) / bg.height
+  );
+  const x = ((sketchCanvas.width / (window.devicePixelRatio || 1)) - bg.width * scale) / 2;
+  const y = ((sketchCanvas.height / (window.devicePixelRatio || 1)) - bg.height * scale) / 2;
+  sketchCtx.drawImage(bg, x, y, bg.width * scale, bg.height * scale);
+};
+
+
+    function resizeCanvas() {
+      const container = canvas.parentElement;
+      const rect = container.getBoundingClientRect();
+
+      // folosim DPR (devicePixelRatio) dar ne asigurăm că resetăm transformările (FIX)
+      const dpr = window.devicePixelRatio || 1;
+
+      // setăm dimensiunile reale ale canvas-urilor (pixel-perfect)
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      sketchCanvas.width = canvas.width; // FIX: păstrăm aceeași rezoluție internă pentru ambele
+      sketchCanvas.height = canvas.height;
+
+      // dimensiunile CSS (pentru a păstra aspect)
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+      sketchCanvas.style.width = rect.width + 'px';
+      sketchCanvas.style.height = rect.height + 'px';
+
+      // RESET transform înainte de scale (FIX)
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      sketchCtx.setTransform(1, 0, 0, 1, 0, 0);
+
+      // scale o dată la DPR
+      ctx.scale(dpr, dpr);
+      sketchCtx.scale(dpr, dpr);
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+    }
+
+    function initColorPalette() {
+      const palette = document.getElementById('colorPalette');
+      palette.innerHTML = '';
+      colors.forEach((color, index) => {
+        const btn = document.createElement('button');
+        btn.className = 'color-btn';
+        btn.style.background = color || '#f0f0f0';
+        btn.style.border = color ? '3px solid transparent' : '3px dashed #ccc';
+        btn.dataset.index = index;
+
+        if (color) {
+          btn.addEventListener('click', () => selectColor(color, index));
+        } else {
+          btn.addEventListener('click', () => selectEmptySlot(index));
+        }
+
+        palette.appendChild(btn);
+      });
+
+      const colorPicker = document.getElementById('colorPicker');
+      const saveColorBtn = document.getElementById('saveColorBtn');
+
+      colorPicker.addEventListener('input', (e) => {
+        currentColor = e.target.value;
+      });
+
+      saveColorBtn.addEventListener('click', () => {
+        const color = colorPicker.value;
+        const emptyIndex = colors.findIndex(c => c === null);
+
+        if (emptyIndex !== -1) {
+          colors[emptyIndex] = color;
+          currentColor = color;
+          selectedColorIndex = emptyIndex;
+          initColorPalette();
+          updateActiveColor();
+        }
+      });
+    }
+
+    function selectColor(color, index) {
+      currentColor = color;
+      selectedColorIndex = index;
+      updateActiveColor();
+    }
+
+    function selectEmptySlot(index) {
+      selectedColorIndex = index;
+      updateActiveColor();
+    }
+
+    function updateActiveColor() {
+      document.querySelectorAll('.color-btn').forEach((btn, idx) => {
+        if (idx === selectedColorIndex) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+    }
+
+    function initBrushButtons() {
+      document.querySelectorAll('.brush-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.brush-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentBrush = btn.dataset.brush;
+          let isSmudging = false;
+
+          if (currentBrush === 'watercolor') {
+            currentBrushImage = new Image();
+            currentBrushImage.src = 'brush.png'; // dacă ai o textură/imagini pentru brush, pune-o în folder
+          } else {
+            currentBrushImage = null;
+          }
+        });
+      });
+    }
+
+    function initSliders() {
+      const sizeSlider = document.getElementById('brushSize');
+      const sizeValue = document.getElementById('sizeValue');
+      sizeSlider.addEventListener('input', (e) => {
+        brushSize = parseInt(e.target.value);
+        sizeValue.textContent = brushSize;
+      });
+
+      const opacitySlider = document.getElementById('brushOpacity');
+      const opacityValue = document.getElementById('opacityValue');
+      opacitySlider.addEventListener('input', (e) => {
+        brushOpacity = parseInt(e.target.value) / 100;
+        opacityValue.textContent = e.target.value + '%';
+      });
+    }
+
+    function initActionButtons() {
+      document.getElementById('selectSketchBtn').addEventListener('click', () => {
+        document.getElementById('sketchModal').classList.add('active');
+      });
+
+      const photoUpload = document.getElementById('photoUpload');
+      photoUpload.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            // desenăm pe sketchCanvas (care are pointer-events:none; dar tot se afișează)
+            sketchCtx.clearRect(0, 0, sketchCanvas.width / (window.devicePixelRatio || 1), sketchCanvas.height / (window.devicePixelRatio || 1));
+
+            const scale = Math.min(
+              (sketchCanvas.width / (window.devicePixelRatio || 1)) / img.width,
+              (sketchCanvas.height / (window.devicePixelRatio || 1)) / img.height
+            );
+            const x = ((sketchCanvas.width / (window.devicePixelRatio || 1)) - img.width * scale) / 2;
+            const y = ((sketchCanvas.height / (window.devicePixelRatio || 1)) - img.height * scale) / 2;
+
+            sketchCtx.drawImage(img, x, y, img.width * scale, img.height * scale);
+
+            showSketch = true;
+            sketchCanvas.style.opacity = '1';
+            const toggleBtn = document.getElementById('toggleSketchBtn');
+            if (toggleBtn) toggleBtn.textContent = 'Hide Line Art';
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+        photoUpload.value = '';
+      });
+
+      // FIX: folosește guard pentru buton (dacă lipsește, nu produce eroare)
+      const toggleBtn = document.getElementById('toggleSketchBtn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          showSketch = !showSketch;
+          sketchCanvas.style.opacity = showSketch ? '1' : '0';
+          toggleBtn.textContent = showSketch ? 'Hide Line Art' : 'Show Line Art';
+        });
+      }
+
+      const eraserBtn = document.getElementById('eraserBtn');
+      eraserBtn.addEventListener('click', () => {
+        if (currentBrush === 'eraser') {
+          currentBrush = 'pen';
+          eraserBtn.textContent = '🧹 Eraser';
+          eraserBtn.classList.remove('primary');
+          eraserBtn.classList.add('secondary');
+          document.querySelectorAll('.brush-btn').forEach(b => b.classList.remove('active'));
+          const penBtn = document.querySelector('.brush-btn[data-brush="pen"]');
+          if (penBtn) penBtn.classList.add('active');
+        } else {
+          currentBrush = 'eraser';
+          currentBrushImage = null;
+          eraserBtn.textContent = '✏️ Draw';
+          eraserBtn.classList.remove('secondary');
+          eraserBtn.classList.add('primary');
+          document.querySelectorAll('.brush-btn').forEach(b => b.classList.remove('active'));
+        }
+      });
+
+      document.getElementById('saveBtn').addEventListener('click', saveDrawing);
+      document.getElementById('clearBtn').addEventListener('click', clearCanvas);
+    }
+
+    function initSketchModal() {
+      const grid = document.getElementById('sketchGrid');
+      sketches.forEach(sketch => {
+        const item = document.createElement('div');
+        item.className = 'sketch-item';
+        item.style.backgroundImage = `url(${sketch.url})`;
+        item.style.backgroundSize = 'cover';
+        item.style.backgroundPosition = 'center';
+        item.addEventListener('click', () => loadSketch(sketch));
+        grid.appendChild(item);
+      });
+
+      document.getElementById('closeModal').addEventListener('click', () => {
+        document.getElementById('sketchModal').classList.remove('active');
+      });
+
+      document.getElementById('sketchModal').addEventListener('click', (e) => {
+        if (e.target.id === 'sketchModal') {
+          document.getElementById('sketchModal').classList.remove('active');
+        }
+      });
+    }
+
+    function loadSketch(sketch) {
+      sketchCtx.clearRect(0, 0, sketchCanvas.width / (window.devicePixelRatio || 1), sketchCanvas.height / (window.devicePixelRatio || 1));
+
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(
+          (sketchCanvas.width / (window.devicePixelRatio || 1)) / img.width,
+          (sketchCanvas.height / (window.devicePixelRatio || 1)) / img.height
+        );
+        const x = ((sketchCanvas.width / (window.devicePixelRatio || 1)) - img.width * scale) / 2;
+        const y = ((sketchCanvas.height / (window.devicePixelRatio || 1)) - img.height * scale) / 2;
+
+        sketchCtx.drawImage(img, x, y, img.width * scale, img.height * scale);
+      };
+
+      // load local image if există, altfel folosește url
+      img.src = sketch.local && sketch.local.length ? sketch.local : sketch.url;
+      showSketch = true;
+      sketchCanvas.style.opacity = '1';
+      const toggleBtn = document.getElementById('toggleSketchBtn');
+      if (toggleBtn) toggleBtn.textContent = 'Hide Line Art';
+      document.getElementById('sketchModal').classList.remove('active');
+    }
+
+    function initDrawing() {
+      // mouse
+      canvas.addEventListener('mousedown', startDrawing);
+      canvas.addEventListener('mousemove', draw);
+      canvas.addEventListener('mouseup', stopDrawing);
+      canvas.addEventListener('mouseout', stopDrawing);
+
+      // touch
+      canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+      canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+      canvas.addEventListener('touchend', stopDrawing);
+    }
+
+    function handleTouchStart(e) {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      lastX = (touch.clientX - rect.left);
+      lastY = (touch.clientY - rect.top);
+      isDrawing = true;
+    }
+
+    function handleTouchMove(e) {
+      e.preventDefault();
+      if (!isDrawing) return;
+      const touch = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      const x = (touch.clientX - rect.left);
+      const y = (touch.clientY - rect.top);
+      drawLine(lastX, lastY, x, y);
+      lastX = x;
+      lastY = y;
+    }
+
+    function startDrawing(e) {
+      isDrawing = true;
+      const rect = canvas.getBoundingClientRect();
+      lastX = e.clientX - rect.left;
+      lastY = e.clientY - rect.top;
+    }
+
+    function draw(e) {
+      if (!isDrawing) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      drawLine(lastX, lastY, x, y);
+      lastX = x;
+      lastY = y;
+    }
+
+    function stopDrawing() {
+      isDrawing = false;
+      ctx.beginPath();
+    }
+
+    function drawLine(x1, y1, x2, y2) {
+      if (currentBrush === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = brushSize;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+
+      ctx.globalAlpha = brushOpacity;
+      ctx.strokeStyle = currentColor;
+      ctx.lineWidth = brushSize;
+
+      switch(currentBrush) {
+        case 'pen':
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          break;
+
+        case 'watercolor':
+  ctx.globalCompositeOperation = 'source-over';
+  if (currentBrushImage && currentBrushImage.complete) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.ceil(dist / (brushSize / 2));
+    for (let i = 0; i < steps; i++) {
+      const t = i / steps;
+      const x = x1 + dx * t;
+      const y = y1 + dy * t;
+      const size = brushSize * (0.8 + Math.random() * 0.4);
+      
+      const alpha = brushOpacity * (0.6 + Math.random() * 0.4);
+
+      drawColoredBrush(
+        currentBrushImage,
+        x - size / 2,
+        y - size / 2,
+        size,
+        currentColor,
+        alpha
+      );
+    }
+  } else {
+    // fallback - desen simplu dacă nu există imagine brush
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  break;
+
+
+        case 'hard':
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.lineCap = 'square';
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          break;
+
+        case 'soft':
+          ctx.globalCompositeOperation = 'source-over';
+          const gradient = ctx.createRadialGradient(x2, y2, 0, x2, y2, brushSize);
+          gradient.addColorStop(0, currentColor);
+          gradient.addColorStop(1, currentColor + '00');
+          ctx.fillStyle = gradient;
+          ctx.fillRect(x2 - brushSize, y2 - brushSize, brushSize * 2, brushSize * 2);
+          break;
+
+        case "blend": {
+    const r = brushSize;
+    const radius = r / 2;
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    const ndx = dx / len;
+    const ndy = dy / len;
+
+    const sampleSize = 14;
+    let acc = [0,0,0];
+    let count = 0;
+
+    // SAMPLE REAL, IGNORĂ PIXELII TRANSPARENȚI
+    for (let i = -sampleSize; i <= sampleSize; i += 2) {
+        const sx = x2 + ndx * i;
+        const sy = y2 + ndy * i;
+
+        const px = ctx.getImageData(sx, sy, 1, 1).data;
+
+        if (px[3] === 0) continue; // ❗ IGNORĂ TRANSPARENTUL = FĂRĂ NEGRU
+
+        acc[0] += px[0];
+        acc[1] += px[1];
+        acc[2] += px[2];
+        count++;
+    }
+
+    // dacă nu s-a găsit niciun pixel colorat, NU SMUDGE
+    if (count === 0) break;
+
+    const sampledColor = [
+        acc[0] / count,
+        acc[1] / count,
+        acc[2] / count
+    ];
+
+    // buffer-ul pleacă din culoarea reală, nu negru
+    if (!window._smudgeBuf)
+        window._smudgeBuf = sampledColor;
+
+    // amestec SOFT ca Procreate
+    const mix = [
+        window._smudgeBuf[0] * 0.3 + sampledColor[0] * 0.7,
+        window._smudgeBuf[1] * 0.3 + sampledColor[1] * 0.7,
+        window._smudgeBuf[2] * 0.3 + sampledColor[2] * 0.7
+    ];
+
+    window._smudgeBuf = mix;
+
+    ctx.save();
+
+    ctx.globalCompositeOperation = "source-over";
+
+    // transparență SOFT smudge
+    ctx.globalAlpha = brushOpacity * 0.4;
+
+    // blur mic pentru margini, NU mare ca să nu spele în gri
+    ctx.filter = `blur(${radius * 0.25}px)`;
+
+    ctx.fillStyle = `rgb(${mix[0]}, ${mix[1]}, ${mix[2]})`;
+    ctx.beginPath();
+    ctx.arc(x2, y2, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    break;
+}
+
+      }
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+
+    function clearCanvas() {
+      // curățăm drawingCanvas (pe care se desenează)
+      // trebuie luate în considerare DPR
+      ctx.clearRect(0, 0, canvas.width / (window.devicePixelRatio || 1), canvas.height / (window.devicePixelRatio || 1));
+    }
+
+    function saveDrawing() {
+      // combinăm sketchCanvas + drawingCanvas într-un canvas temporar la rezoluția CSS
+      const tempCanvas = document.createElement('canvas');
+      const containerRect = canvas.getBoundingClientRect();
+      tempCanvas.width = Math.max(1, Math.floor(containerRect.width));
+      tempCanvas.height = Math.max(1, Math.floor(containerRect.height));
+      const tempCtx = tempCanvas.getContext('2d');
+
+      // optional: background alb (dacă vrei)
+      tempCtx.fillStyle = 'white';
+      tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+      // desenăm sketchCanvas (line-art) - folosim elementele canvas (browser va scala din rezoluția internă la dimensiunea tempCanvas)
+      tempCtx.drawImage(sketchCanvas, 0, 0, tempCanvas.width, tempCanvas.height);
+      // desenăm drawingCanvas (desenul)
+      tempCtx.drawImage(canvas, 0, 0, tempCanvas.width, tempCanvas.height);
+
+      tempCanvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'watercolor-drawing.png';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    async function onConfigChange(config) {
+      document.getElementById('appTitle').textContent = config.app_title || defaultConfig.app_title;
+      document.getElementById('saveBtn').textContent = config.save_button_text || defaultConfig.save_button_text;
+      document.getElementById('clearBtn').textContent = config.clear_button_text || defaultConfig.clear_button_text;
+
+      const primaryColor = config.primary_color || defaultConfig.primary_color;
+      const backgroundColor = config.background_color || defaultConfig.background_color;
+      const textColor = config.text_color || defaultConfig.text_color;
+
+      document.body.style.background = backgroundColor;
+      document.getElementById('appTitle').style.color = textColor;
+
+      document.querySelectorAll('.action-btn.primary').forEach(btn => {
+        btn.style.background = primaryColor;
+      });
+
+      // Nu putem stiliza pseudo-elemente (::-webkit-slider-thumb) din JS ușor, lăsăm așa.
+      document.querySelectorAll('.brush-btn.active').forEach(btn => {
+        btn.style.background = primaryColor;
+        btn.style.borderColor = primaryColor;
+      });
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.primary_color || defaultConfig.primary_color,
+              set: (value) => {
+                config.primary_color = value;
+                window.elementSdk.setConfig({ primary_color: value });
+              }
+            },
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["app_title", config.app_title || defaultConfig.app_title],
+          ["save_button_text", config.save_button_text || defaultConfig.save_button_text],
+          ["clear_button_text", config.clear_button_text || defaultConfig.clear_button_text]
+        ])
+      });
+    }
+
+    init();
+  </script>
+ </body>
+</html>
